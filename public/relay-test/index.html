@@ -72,7 +72,10 @@
   const $ = (id) => document.getElementById(id);
   const XRD = "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd";
 
-  $("cfg").textContent = `Relay: ${cfg.relayBaseUrl} · dApp: ${cfg.dAppDefinitionAddress}`;
+  // Misma detección que usa el toolkit (EnvironmentModule.isMobile). Si sale "no",
+  // el botón "Connect Now" queda deshabilitado porque espera la extensión de escritorio.
+  const mobile = RDT.EnvironmentModule().isMobile();
+  $("cfg").textContent = `Relay: ${cfg.relayBaseUrl || "(falta ?relay=)"} · móvil: ${mobile ? "sí" : "NO"} · UA: ${navigator.userAgent}`;
   window.renderCalls = () => {
     $("calls").textContent = window.relayCalls.length
       ? window.relayCalls.slice(0, 30).map((c) => `${c.t}  ${c.method}  → ${c.status}`).join("\n")
