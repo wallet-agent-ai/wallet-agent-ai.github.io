@@ -56,7 +56,10 @@
   </section>
 
   <section>
-    <radix-connect-button></radix-connect-button>
+    <!-- El botón se crea DESPUÉS de iniciar el toolkit: con el bundle UMD, si ya está en el HTML
+         dispara "onConnectButtonRender" antes de que el toolkit escuche y queda sin conectar
+         (sin modo móvil y con "Connect Now" deshabilitado). -->
+    <div id="connectSlot"></div>
     <div class="muted" id="account" style="margin-top:8px">Sin cuenta conectada.</div>
     <button id="tx" disabled>Tx de prueba: enviarte 1 XRD a ti mismo</button>
     <pre id="txResult" style="margin-top:8px"></pre>
@@ -89,6 +92,7 @@
     applicationVersion: "0.1.0",
   });
   rdt.walletApi.setRequestData(RDT.DataRequestBuilder.accounts().exactly(1));
+  $("connectSlot").appendChild(document.createElement("radix-connect-button"));
 
   let account = null;
   rdt.walletApi.walletData$.subscribe((d) => {
