@@ -71,14 +71,16 @@
   </section>
 </main>
 <script>
+  window.onerror = (m) => { const d = document.getElementById("cfg"); if (d) d.textContent += " · ERROR: " + m; };
   const cfg = window.TEST_DAPP_CONFIG;
   const $ = (id) => document.getElementById(id);
   const XRD = "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd";
 
   // Misma detección que usa el toolkit (EnvironmentModule.isMobile). Si sale "no",
   // el botón "Connect Now" queda deshabilitado porque espera la extensión de escritorio.
-  const mobile = RDT.EnvironmentModule().isMobile();
-  $("cfg").textContent = `Relay: ${cfg.relayBaseUrl || "(falta ?relay=)"} · móvil: ${mobile ? "sí" : "NO"} · UA: ${navigator.userAgent}`;
+  let mobile = "?";
+  try { mobile = RDT.EnvironmentModule().isMobile(); } catch (e) { mobile = /mobi|android|iphone|ipad|phone/i.test(navigator.userAgent); }
+  $("cfg").textContent = `Relay: ${cfg.relayBaseUrl || "(falta ?relay=)"} · móvil: ${mobile === true ? "sí" : mobile === false ? "NO" : mobile} · UA: ${navigator.userAgent}`;
   window.renderCalls = () => {
     $("calls").textContent = window.relayCalls.length
       ? window.relayCalls.slice(0, 30).map((c) => `${c.t}  ${c.method}  → ${c.status}`).join("\n")
