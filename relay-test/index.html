@@ -16,7 +16,13 @@
     pre { margin:0; font-size:12px; white-space:pre-wrap; word-break:break-all; }
     .ok { color:var(--ok); } .err { color:var(--err); }
   </style>
-  <script src="./config.js"></script>
+  <script>
+    // Configuración (antes en config.js, ahora aquí para evitar problemas de rutas).
+    window.TEST_DAPP_CONFIG = {
+      relayBaseUrl: "https://retreat-usage-seasonal-race.trycloudflare.com", // SIN /api/v1
+      dAppDefinitionAddress: "account_rdx12x0tunkp3gw94cfer06a067sf87xzrntdnzsxtkfk4hkz6xwj0jh98",
+    };
+  </script>
   <script>
     // El dApp toolkit 2.3.0 tiene fijo el relay oficial. Redirigimos sus llamadas al nuestro.
     (() => {
