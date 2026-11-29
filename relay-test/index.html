@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Relay test dApp</title>
+  <style>
+    :root { --bg:#f6f7f9; --fg:#14161a; --muted:#5b6270; --card:#fff; --line:#dde1e7; --ok:#1a7f37; --err:#c62828; }
+    @media (prefers-color-scheme: dark) { :root { --bg:#111317; --fg:#e8eaee; --muted:#9aa3b2; --card:#1a1d23; --line:#2b3039; --ok:#4ac26b; --err:#ff6b6b; } }
+    body { margin:0; padding:16px; background:var(--bg); color:var(--fg); font:15px/1.45 system-ui, sans-serif; }
+    main { max-width:560px; margin:0 auto; display:grid; gap:12px; }
+    section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+    h1 { font-size:18px; margin:0; } .muted { color:var(--muted); font-size:13px; }
+    button { margin-top:10px; padding:9px 14px; border-radius:8px; border:0; background:#052cc0; color:#fff; font:inherit; }
+    button:disabled { opacity:.5; }
+    pre { margin:0; font-size:12px; white-space:pre-wrap; word-break:break-all; }
+    .ok { color:var(--ok); } .err { color:var(--err); }
+  </style>
+  <script src="./config.js"></script>
+  <script>
+    // El dApp toolkit 2.3.0 tiene fijo el relay oficial. Redirigimos sus llamadas al nuestro.
+    (() => {
+      const OFFICIAL = "https://radix-connect-relay.radixdlt.com";
+      // ?relay=https://xxxx.trycloudflare.com tiene prioridad sobre config.js (y se recuerda),
+      // para no tener que volver a publicar la página cada vez que cambia el túnel.
+      const q = new URLSearchParams(location.search).get("relay");
+      try { if (q) localStorage.setItem("relayBaseUrl", q); } catch {}
+      let saved = null;
+      try { saved = localStorage.getItem("relayBaseUrl"); } catch {}
+      window.TEST_DAPP_CONFIG.relayBaseUrl = (q || saved || window.TEST_DAPP_CONFIG.relayBaseUrl || "").replace(/\/+$/, "");
+      const ours = window.TEST_DAPP_CONFIG.relayBaseUrl;
+      window.relayCalls = [];
+      const orig = window.fetch.bind(window);
+      window.fetch = (input, init) => {
+        const url = typeof input === "string" ? input : input.url;
+        if (!url.startsWith(OFFICIAL)) return orig(input, init);
+        const target = ours + url.slice(OFFICIAL.length);
+        let method = "?";
+        try { method = JSON.parse(init?.body ?? "{}").method; } catch {}
+        const entry = { t: new Date().toLocaleTimeString(), method, status: "…" };
+        window.relayCalls.unshift(entry);
+        window.renderCalls?.();
+        return orig(target, init).then(
+          (r) => { entry.status = r.status; window.renderCalls?.(); return r; },
+          (e) => { entry.status = "error de red"; window.renderCalls?.(); throw e; });
+      };
+    })();
+  </script>
+  <script src="https://unpkg.com/@radixdlt/radix-dapp-toolkit@2.3.0/dist/radix-dapp-toolkit.bundle.umd.js"></script>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Relay test dApp</h1>
+    <div class="muted" id="cfg"></div>
+  </section>
+
+  <section>
+    <radix-connect-button></radix-connect-button>
+    <div class="muted" id="account" style="margin-top:8px">Sin cuenta conectada.</div>
+    <button id="tx" disabled>Tx de prueba: enviarte 1 XRD a ti mismo</button>
+    <pre id="txResult" style="margin-top:8px"></pre>
+  </section>
+
+  <section>
+    <div class="muted" style="margin-bottom:6px">Llamadas al relay</div>
+    <pre id="calls" class="muted">Ninguna todavía.</pre>
+  </section>
+</main>
+<script>
+  const cfg = window.TEST_DAPP_CONFIG;
+  const $ = (id) => document.getElementById(id);
+  const XRD = "resource_rdx1tknxxxxxxxxxradxrdxxxxxxxxx009923554798xxxxxxxxxradxrd";
+
+  $("cfg").textContent = `Relay: ${cfg.relayBaseUrl} · dApp: ${cfg.dAppDefinitionAddress}`;
+  window.renderCalls = () => {
+    $("calls").textContent = window.relayCalls.length
+      ? window.relayCalls.slice(0, 30).map((c) => `${c.t}  ${c.method}  → ${c.status}`).join("\n")
+      : "Ninguna todavía.";
+  };
+
+  const rdt = RDT.RadixDappToolkit({
+    dAppDefinitionAddress: cfg.dAppDefinitionAddress,
+    networkId: RDT.RadixNetwork.Mainnet,
+    applicationName: "Relay test dApp",
+    applicationVersion: "0.1.0",
+  });
+  rdt.walletApi.setRequestData(RDT.DataRequestBuilder.accounts().exactly(1));
+
+  let account = null;
+  rdt.walletApi.walletData$.subscribe((d) => {
+    account = d.accounts?.[0]?.address ?? null;
+    $("account").textContent = account ? `Cuenta: ${account}` : "Sin cuenta conectada.";
+    $("tx").disabled = !account;
+  });
+
+  // Enviarse XRD a uno mismo: el saldo no cambia, solo se paga la comisión de red.
+  $("tx").onclick = async () => {
+    const manifest = `
+CALL_METHOD Address("${account}") "withdraw" Address("${XRD}") Decimal("1");
+TAKE_ALL_FROM_WORKTOP Address("${XRD}") Bucket("xrd");
+CALL_METHOD Address("${account}") "try_deposit_or_abort" Bucket("xrd") None;
+`;
+    $("txResult").textContent = "Esperando a la wallet…";
+    const r = await rdt.walletApi.sendTransaction({ transactionManifest: manifest, version: 1 });
+    $("txResult").innerHTML = r.isOk()
+      ? `<span class="ok">OK</span> ${r.value.transactionIntentHash} (${r.value.status})`
+      : `<span class="err">ERROR</span> ${JSON.stringify(r.error)}`;
+  };
+</script>
+</body>
+</html>
